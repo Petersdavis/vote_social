@@ -122,22 +122,28 @@ erDiagram
     %% PAGE 1: PRIMARY ENTITIES & CORE GRAPH
     %% ==========================================
 
-    %% --- Actors & Ownership ---
+    %% --- Actors & Administration ---
     USER ||--o| CANDIDATE_PROFILE : "claims_and_manages"
     USER }o--o{ VOTING_ORGANIZATION : "administers"
 
-    %% --- Top-Level Publications & Stances ---
-    ISSUE ||--o{ POLICY : "tags_one_to_many"
-    CANDIDATE_PROFILE ||--o{ CANDIDATE_POLICY : "takes_stance_on"
-    POLICY ||--o{ CANDIDATE_POLICY : "evaluated_by"
+    %% --- Issue Authorship (Direct or On Behalf Of) ---
+    USER ||--o{ ISSUE : "authors"
+    CANDIDATE_PROFILE ||--o{ ISSUE : "publishes_via_admin"
+    VOTING_ORGANIZATION ||--o{ ISSUE : "publishes_via_admin"
 
-    %% --- Polymorphic Posts & Threading ---
+    %% --- Policy Hierarchy & Authorship ---
+    ISSUE ||--o{ POLICY : "tags_one_to_many"
+    USER ||--o{ POLICY : "authors"
+    CANDIDATE_PROFILE ||--o{ POLICY : "publishes_via_admin"
+    VOTING_ORGANIZATION ||--o{ POLICY : "publishes_via_admin"
+
+    %% --- Post Attachments & Authorship ---
     USER ||--o{ POST : "authors"
-    CANDIDATE_PROFILE ||--o{ POST : "has_many"
-    VOTING_ORGANIZATION ||--o{ POST : "has_many"
-    ISSUE ||--o{ POST : "has_many"
-    POLICY ||--o{ POST : "has_many"
-    POST ||--o{ POST : "replies_to (POST_REPLY)"
+    CANDIDATE_PROFILE ||--o{ POST : "attached_to_or_published_by"
+    VOTING_ORGANIZATION ||--o{ POST : "attached_to_or_published_by"
+    ISSUE ||--o{ POST : "attached_to"
+    POLICY ||--o{ POST : "attached_to"
+    POST ||--o{ POST : "replies_to"
 
     %% --- Entity Definitions ---
     USER {
@@ -180,6 +186,9 @@ erDiagram
 
     ISSUE {
         uuid id PK
+        uuid author_user_id FK "User who submitted (directly or as admin)"
+        uuid candidate_profile_id FK "nullable - if published on behalf of candidate"
+        uuid organization_id FK "nullable - if published on behalf of org"
         string slug
         string title "Global in scope"
         int global_popularity_score
@@ -190,31 +199,25 @@ erDiagram
     POLICY {
         uuid id PK
         uuid issue_id FK "Tags parent global Issue"
+        uuid author_user_id FK "User who submitted (directly or as admin)"
+        uuid candidate_profile_id FK "nullable - if published on behalf of candidate"
+        uuid organization_id FK "nullable - if published on behalf of org"
         string governance_tier "Regional | Councilor | Mayoral | Provincial | Federal"
         string election_set_id FK "Scoped to user federalist slice"
         string code
         string title
         string summary
-    }
-
-    CANDIDATE_POLICY {
-        uuid id PK
-        uuid candidate_profile_id FK
-        uuid policy_id FK
-        string stance "Strong Support | Conditional Support | Phased Approach | Opposes"
-        string summary_rationale
-        string direct_quote
-        boolean is_key_plank
+        string stance "Optional stance/position metadata"
     }
 
     POST {
         uuid id PK
-        uuid author_user_id FK
-        uuid parent_post_id FK "nullable (replaces/extends POST_REPLY)"
-        uuid candidate_profile_id FK "nullable"
-        uuid issue_id FK "nullable"
-        uuid policy_id FK "nullable"
-        uuid organization_id FK "nullable"
+        uuid author_user_id FK "User who submitted (directly or as admin)"
+        uuid parent_post_id FK "nullable - thread reply"
+        uuid candidate_profile_id FK "nullable - target or authoring entity"
+        uuid organization_id FK "nullable - target or authoring entity"
+        uuid issue_id FK "nullable - target topic"
+        uuid policy_id FK "nullable - target policy"
         string election_set_id FK "nullable"
         string title
         string content
