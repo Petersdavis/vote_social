@@ -116,6 +116,8 @@ To make multi-tier federalism intuitive and allow voters to connect with relevan
 
 The data model connects Canadian postal codes (`POSTAL_ZONE`) to multi-tier political boundaries (`ELECTION_SET` — Municipal Ward, Provincial Electoral District, and Federal Electoral District resolved via the OpenNorth Represent API). Because a postal code can overlap multiple districts at a given governance tier, users confirm their exact `ELECTION_SET` memberships (`USER_ELECTION_MEMBERSHIP`) during profile setup. A sparse `ELECTION_SET` collection (`electionSets/{setId}`) is dynamically created and maintained in Firestore with live `pending_user_count` counters (`count > 0`) as users join the waitlist.
 
+## Top level entities
+
 ```mermaid
 erDiagram
     %% ==========================================
@@ -154,7 +156,7 @@ erDiagram
         string postcode
         string city
         string province
-        string_array election_set_ids "Confirmed Municipal, Provincial, Federal IDs"
+        string_array boundary_urls "Confirmed OpenNorth boundary URLs"
         boolean is_candidate
         string candidate_election "nullable"
         boolean is_org_representative
@@ -171,7 +173,8 @@ erDiagram
         string name
         string platform_summary
         string verified_domain
-        int independent_voter_count
+        int direct_pledge_count
+        int delegated_org_pledge_count
         boolean is_claimed
     }
 
@@ -203,7 +206,7 @@ erDiagram
         uuid candidate_profile_id FK "nullable - if published on behalf of candidate"
         uuid organization_id FK "nullable - if published on behalf of org"
         string governance_tier "Regional | Councilor | Mayoral | Provincial | Federal"
-        string election_set_id FK "Scoped to user federalist slice"
+        string boundary_url FK "Scoped to OpenNorth boundary"
         string code
         string title
         string summary
@@ -213,12 +216,12 @@ erDiagram
     POST {
         uuid id PK
         uuid author_user_id FK "User who submitted (directly or as admin)"
-        uuid parent_post_id FK "nullable - thread reply"
+        uuid parent_post_id FK "nullable - thread reply (replaces POST_REPLY)"
         uuid candidate_profile_id FK "nullable - target or authoring entity"
         uuid organization_id FK "nullable - target or authoring entity"
         uuid issue_id FK "nullable - target topic"
         uuid policy_id FK "nullable - target policy"
-        string election_set_id FK "nullable"
+        string boundary_url FK "nullable - auto-assigned OpenNorth boundary"
         string title
         string content
         boolean is_pinned
@@ -227,18 +230,18 @@ erDiagram
     }
 ```
 
+## Election Related Entities
 
 ```mermaid
 erDiagram
     %% ==========================================
-    %% PAGE 2: SECONDARY ENTITIES & SUBSYSTEMS
+    %% PAGE 2: BOUNDARIES, ELECTIONS & PLEDGES
     %% ==========================================
 
     %% --- Off-Sheet Port Stubs (Defined on Page 1) ---
     P1_USER["[PAGE 1] USER"]
     P1_CANDIDATE_PROFILE["[PAGE 1] CANDIDATE_PROFILE"]
     P1_VOTING_ORGANIZATION["[PAGE 1] VOTING_ORGANIZATION"]
-    P1_ISSUE["[PAGE 1] ISSUE"]
     P1_POLICY["[PAGE 1] POLICY"]
     P1_POST["[PAGE 1] POST"]
 
@@ -258,16 +261,20 @@ erDiagram
     ELECTION_RACE ||--o{ P1_POLICY : "debates_at_tier"
     BOUNDARY ||--o{ P1_POST : "auto_assigned_to"
 
-    %% --- Subsystem B: Campaign Assets, Records & Endorsements ---
-    P1_CANDIDATE_PROFILE ||--o{ FILE : "has_many"
+    %% --- Subsystem B: Two-Tier Pledge & Pass-Through Mechanics ---
+    P1_USER ||--o{ VOTER_PLEDGE : "casts_max_1_per_race"
+    ELECTION_RACE ||--o{ VOTER_PLEDGE : "scopes_voter_pledge"
+    P1_CANDIDATE_PROFILE ||--o{ VOTER_PLEDGE : "receives_direct_pledge"
+    P1_VOTING_ORGANIZATION ||--o{ VOTER_PLEDGE : "receives_delegated_pledge"
+
+    P1_VOTING_ORGANIZATION ||--o{ ORG_PLEDGE : "casts_max_1_per_race"
+    ELECTION_RACE ||--o{ ORG_PLEDGE : "scopes_org_pledge"
+    P1_CANDIDATE_PROFILE ||--o{ ORG_PLEDGE : "receives_org_pass_through"
+
+    %% --- Subsystem C: Campaign Records & Signals ---
     P1_CANDIDATE_PROFILE ||--o{ VOTING_RECORD : "has_history"
     P1_VOTING_ORGANIZATION ||--o{ ORG_ENDORSEMENT : "publishes_slate"
     P1_CANDIDATE_PROFILE ||--o{ ORG_ENDORSEMENT : "receives"
-
-    %% --- Subsystem C: Voter Engagement, Pledges & Signals ---
-    P1_USER ||--o{ VOTER_PLEDGE : "casts"
-    P1_CANDIDATE_PROFILE ||--o{ VOTER_PLEDGE : "receives_independent_support"
-    P1_VOTING_ORGANIZATION ||--o{ VOTER_PLEDGE : "receives_org_support"
 
     P1_USER ||--o{ LAWN_SIGN_REQUEST : "requests"
     P1_CANDIDATE_PROFILE ||--o{ LAWN_SIGN_REQUEST : "fulfills"
@@ -275,17 +282,8 @@ erDiagram
     P1_USER ||--o{ TESTIMONIAL : "writes"
     P1_CANDIDATE_PROFILE ||--o{ TESTIMONIAL : "featured_on"
 
-    P1_POST ||--o{ POST_REPLY : "contains"
-    P1_USER ||--o{ POST_REPLY : "authors"
-    P1_CANDIDATE_PROFILE ||--o{ POST_REPLY : "answers_officially"
-
     P1_POST ||--o{ POST_VOTE : "ranked_by"
     P1_USER ||--o{ POST_VOTE : "upvotes"
-
-    P1_USER ||--o{ SUBSCRIPTION : "opts_into"
-    P1_CANDIDATE_PROFILE ||--o{ SUBSCRIPTION : "notifies"
-    P1_VOTING_ORGANIZATION ||--o{ SUBSCRIPTION : "broadcasts_to"
-    P1_POST ||--o{ SUBSCRIPTION : "alerts"
 
     %% --- Secondary Entity Definitions ---
     BOUNDARY {
@@ -314,18 +312,124 @@ erDiagram
         date election_date
     }
 
+    VOTER_PLEDGE {
+        uuid id PK
+        string user_id FK "UNIQUE(user_id, election_race_id)"
+        uuid election_race_id FK "Limits voter to 1 pledge per election"
+        uuid candidate_profile_id FK "nullable - XOR with organization_id"
+        uuid organization_id FK "nullable - XOR with candidate_profile_id"
+        timestamp pledged_at
+    }
+
+    ORG_PLEDGE {
+        uuid id PK
+        uuid organization_id FK "UNIQUE(organization_id, election_race_id)"
+        uuid election_race_id FK "Limits org to 1 pledge per election"
+        uuid candidate_profile_id FK "Required - orgs can only pledge to candidates"
+        int passed_through_pledge_count "Count of VOTER_PLEDGEs held by org in this race"
+        timestamp pledged_at
+    }
+```
+
+## Supporting Entities:
+
+```mermaid
+erDiagram
+    %% ==========================================
+    %% PAGE 3: SUBSCRIPTIONS, KARMA, BADGES & FILES
+    %% ==========================================
+
+    %% --- Off-Sheet Port Stubs (Defined on Pages 1 & 2) ---
+    P1_USER["[PAGE 1] USER"]
+    P1_CANDIDATE_PROFILE["[PAGE 1] CANDIDATE_PROFILE"]
+    P1_VOTING_ORGANIZATION["[PAGE 1] VOTING_ORGANIZATION"]
+    P1_POST["[PAGE 1] POST"]
+    P2_ELECTION_RACE["[PAGE 2] ELECTION_RACE"]
+    P2_VOTER_PLEDGE["[PAGE 2] VOTER_PLEDGE"]
+    P2_POST_VOTE["[PAGE 2] POST_VOTE"]
+
+    %% --- Subsystem A: Subscriptions & Notification Preferences ---
+    P1_USER ||--o{ USER_SUBSCRIPTION : "follows"
+    P1_CANDIDATE_PROFILE ||--o{ USER_SUBSCRIPTION : "followed_by"
+    P1_VOTING_ORGANIZATION ||--o{ USER_SUBSCRIPTION : "followed_by"
+    P2_ELECTION_RACE ||--o{ USER_SUBSCRIPTION : "followed_by"
+    P1_USER ||--o{ USER_SUBSCRIPTION : "target_user_followed"
+
+    P1_USER ||--|| NOTIFICATION_SETTINGS : "configures"
+
+    %% --- Subsystem B: Karma Tracking & Milestone Badges ---
+    P1_USER ||--o{ KARMA_LEDGER : "accrues"
+    P1_POST ||--o{ KARMA_LEDGER : "source_post"
+    P2_POST_VOTE ||--o{ KARMA_LEDGER : "source_vote"
+    P2_VOTER_PLEDGE ||--o{ KARMA_LEDGER : "source_pledge"
+
+    P1_USER ||--o{ USER_BADGE : "earns"
+    BADGE_DEFINITION ||--o{ USER_BADGE : "awarded_as"
+
+    %% --- Subsystem C: Uploaded Files & Media ---
+    P1_USER ||--o{ FILE : "uploads"
+    P1_CANDIDATE_PROFILE ||--o{ FILE : "owns_via_admin"
+    P1_VOTING_ORGANIZATION ||--o{ FILE : "owns_via_admin"
+
+    %% --- Page 3 Entity Definitions ---
+    USER_SUBSCRIPTION {
+        uuid id PK
+        string subscriber_user_id FK "User doing the following"
+        string target_type "candidate | election | organization | user"
+        uuid candidate_profile_id FK "nullable"
+        uuid election_race_id FK "nullable"
+        uuid organization_id FK "nullable"
+        string target_user_id FK "nullable"
+        boolean is_muted
+        timestamp subscribed_at
+    }
+
+    NOTIFICATION_SETTINGS {
+        string user_id PK "FK to USER"
+        json channel_preferences "Vague placeholder: email, push, in_app, digest_frequency"
+        json event_subscriptions "Vague placeholder: replies, race_updates, pledge_shifts, badges"
+        timestamp updated_at
+    }
+
+    KARMA_LEDGER {
+        uuid id PK
+        string user_id FK
+        int delta "Positive or negative points awarded"
+        string reason_code "post_upvoted | official_reply | pledge_cast | verified_profile"
+        string source_entity_type "post | post_vote | voter_pledge | system"
+        uuid source_entity_id "nullable reference to triggering record"
+        timestamp created_at
+    }
+
+    BADGE_DEFINITION {
+        string slug PK "e.g. first_pledge | civic_contributor | verified_constituent"
+        string title
+        string description
+        string category "participation | reputation | verification | milestone"
+        int karma_threshold "nullable - auto-award threshold"
+        string icon_url
+    }
+
+    USER_BADGE {
+        uuid id PK
+        string user_id FK
+        string badge_slug FK
+        boolean is_featured_on_profile
+        timestamp awarded_at
+    }
+
     FILE {
         uuid id PK
-        uuid candidate_profile_id FK
-        string file_type "bio_cv | platform_doc | media_clip | disclosure"
+        string uploaded_by_user_id FK "User who uploaded (directly or as admin)"
+        uuid candidate_profile_id FK "nullable - if uploaded for a candidate"
+        uuid organization_id FK "nullable - if uploaded for an organization"
+        string file_type "avatar | bio_cv | platform_doc | media_clip | disclosure"
         string title
         string mime_type
         string url
         timestamp uploaded_at
     }
-
 ```
-
 ---
 
 ### 2. Sitemap & User Actions
