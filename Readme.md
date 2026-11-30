@@ -242,21 +242,21 @@ erDiagram
     P1_POLICY["[PAGE 1] POLICY"]
     P1_POST["[PAGE 1] POST"]
 
-    %% --- Subsystem A: Geography & Electoral Boundaries ---
+    %% --- Subsystem A: OpenNorth Boundaries & Elections ---
     P1_USER }o--|| POSTAL_ZONE : "enters_on_waitlist"
-    POSTAL_ZONE }o--o{ ELECTION_SET : "resolves_candidates_via_opennorth"
-    P1_USER ||--o{ USER_ELECTION_MEMBERSHIP : "confirms_on_profile"
-    ELECTION_SET ||--o{ USER_ELECTION_MEMBERSHIP : "tracks_sparse_waitlist_count"
-    ELECTION_SET ||--o{ POLLING_SUBDIVISION : "divides_into"
+    POSTAL_ZONE }o--o{ BOUNDARY : "resolves_via_opennorth"
+    P1_USER ||--o{ USER_BOUNDARY : "belongs_to"
+    BOUNDARY ||--o{ USER_BOUNDARY : "tracks_members_and_waitlist"
+    BOUNDARY ||--o{ POLLING_SUBDIVISION : "divides_into"
     POLLING_SUBDIVISION ||--|| POLLING_STATION : "assigned_to"
 
     ELECTION_CYCLE ||--o{ ELECTION_RACE : "includes"
-    ELECTION_SET ||--o{ ELECTION_RACE : "hosts_at_boundary"
+    BOUNDARY ||--o{ ELECTION_RACE : "linked_to_unique_election"
     ELECTION_RACE ||--o{ P1_CANDIDATE_PROFILE : "contested_by"
     ELECTION_RACE ||--o{ CIVIC_EVENT : "schedules"
-    ELECTION_SET ||--o{ P1_POLICY : "scopes_local_slice"
+    BOUNDARY ||--o{ P1_POLICY : "scopes_local_slice"
     ELECTION_RACE ||--o{ P1_POLICY : "debates_at_tier"
-    ELECTION_SET ||--o{ P1_POST : "scopes"
+    BOUNDARY ||--o{ P1_POST : "auto_assigned_to"
 
     %% --- Subsystem B: Campaign Assets, Records & Endorsements ---
     P1_CANDIDATE_PROFILE ||--o{ FILE : "has_many"
@@ -265,9 +265,6 @@ erDiagram
     P1_CANDIDATE_PROFILE ||--o{ ORG_ENDORSEMENT : "receives"
 
     %% --- Subsystem C: Voter Engagement, Pledges & Signals ---
-    P1_ISSUE ||--o{ USER_ISSUE_PREFERENCE : "weighted_by"
-    P1_USER ||--o{ USER_ISSUE_PREFERENCE : "configures"
-
     P1_USER ||--o{ VOTER_PLEDGE : "casts"
     P1_CANDIDATE_PROFILE ||--o{ VOTER_PLEDGE : "receives_independent_support"
     P1_VOTING_ORGANIZATION ||--o{ VOTER_PLEDGE : "receives_org_support"
@@ -284,8 +281,6 @@ erDiagram
 
     P1_POST ||--o{ POST_VOTE : "ranked_by"
     P1_USER ||--o{ POST_VOTE : "upvotes"
-    P1_ISSUE ||--o{ ISSUE_VOTE : "ranked_by"
-    P1_USER ||--o{ ISSUE_VOTE : "votes_on"
 
     P1_USER ||--o{ SUBSCRIPTION : "opts_into"
     P1_CANDIDATE_PROFILE ||--o{ SUBSCRIPTION : "notifies"
@@ -293,30 +288,27 @@ erDiagram
     P1_POST ||--o{ SUBSCRIPTION : "alerts"
 
     %% --- Secondary Entity Definitions ---
-    ELECTION_SET {
-        string id PK "Deterministic slug from OpenNorth boundary URL"
-        string open_north_url "e.g. /boundaries/kitchener-wards/ward-10/"
-        string name "e.g. Ward 10 | Kitchener Centre"
-        string boundary_set_name "e.g. Kitchener ward | Ontario electoral district"
-        string tier "municipal | provincial | federal"
-        string external_id "nullable"
-        string city "nullable"
-        string province "nullable"
+    BOUNDARY {
+        string url PK "OpenNorth URL e.g. /boundaries/federal-electoral-districts/35061/"
+        string name "e.g. Mississauga-Lakeshore"
+        string boundary_set_url "e.g. /boundary-sets/federal-electoral-districts/"
+        string boundary_set_name "e.g. Federal electoral district"
+        string external_id "e.g. 35061 (nullable)"
         int pending_user_count "Sparse waitlist counter (>0 rendered)"
         timestamp updated_at
     }
 
-    USER_ELECTION_MEMBERSHIP {
+    USER_BOUNDARY {
         string user_id FK
-        string election_set_id FK
-        string tier "municipal | provincial | federal"
+        string boundary_url FK
+        string boundary_set_url "Denormalized for fast tier/set lookup"
         timestamp confirmed_at
     }
 
     ELECTION_RACE {
         uuid id PK
         uuid election_cycle_id FK
-        string election_set_id FK
+        string boundary_url FK "Links unique election to OpenNorth boundary"
         string tier "Regional | Councilor | Mayoral | Provincial | Federal"
         string district_name
         date election_date
