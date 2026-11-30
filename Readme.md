@@ -118,127 +118,28 @@ The data model connects Canadian postal codes (`POSTAL_ZONE`) to multi-tier poli
 
 ```mermaid
 erDiagram
-    POSTAL_ZONE }o--o{ ELECTION_SET : "resolves_candidates_via_opennorth"
-    USER ||--o{ USER_ELECTION_MEMBERSHIP : "confirms_on_profile"
-    ELECTION_SET ||--o{ USER_ELECTION_MEMBERSHIP : "tracks_sparse_waitlist_count"
-    ELECTION_SET ||--o{ POLLING_SUBDIVISION : "divides_into"
-    POLLING_SUBDIVISION ||--|| POLLING_STATION : "assigned_to"
+    %% ==========================================
+    %% PAGE 1: PRIMARY ENTITIES & CORE GRAPH
+    %% ==========================================
 
-    ISSUE ||--o{ POLICY : "tags_one_to_many"
-    ELECTION_SET ||--o{ POLICY : "scopes_local_slice"
-    ELECTION_RACE ||--o{ POLICY : "debates_at_tier"
-    ISSUE ||--o{ USER_ISSUE_PREFERENCE : "weighted_by"
-    USER ||--o{ USER_ISSUE_PREFERENCE : "configures"
-
-    ELECTION_CYCLE ||--o{ ELECTION_RACE : "includes"
-    ELECTION_SET ||--o{ ELECTION_RACE : "hosts_at_boundary"
-    ELECTION_RACE ||--o{ CANDIDATE_PROFILE : "contested_by"
-    ELECTION_RACE ||--o{ CIVIC_EVENT : "schedules"
-
+    %% --- Actors & Ownership ---
     USER ||--o| CANDIDATE_PROFILE : "claims_and_manages"
     USER }o--o{ VOTING_ORGANIZATION : "administers"
-    USER }o--|| POSTAL_ZONE : "enters_on_waitlist"
 
-    %% Candidate <-> Policy Junction Table & Candidate Files
+    %% --- Top-Level Publications & Stances ---
+    ISSUE ||--o{ POLICY : "tags_one_to_many"
     CANDIDATE_PROFILE ||--o{ CANDIDATE_POLICY : "takes_stance_on"
     POLICY ||--o{ CANDIDATE_POLICY : "evaluated_by"
-    CANDIDATE_PROFILE ||--o{ FILE : "has_many"
-    CANDIDATE_PROFILE ||--o{ VOTING_RECORD : "has_history"
 
-    VOTING_ORGANIZATION ||--o{ ORG_ENDORSEMENT : "publishes_slate"
-    CANDIDATE_PROFILE ||--o{ ORG_ENDORSEMENT : "receives"
-
-    USER ||--o{ VOTER_PLEDGE : "casts"
-    CANDIDATE_PROFILE ||--o{ VOTER_PLEDGE : "receives_independent_support"
-    VOTING_ORGANIZATION ||--o{ VOTER_PLEDGE : "receives_org_support"
-
-    USER ||--o{ LAWN_SIGN_REQUEST : "requests"
-    CANDIDATE_PROFILE ||--o{ LAWN_SIGN_REQUEST : "fulfills"
-
-    USER ||--o{ TESTIMONIAL : "writes"
-    CANDIDATE_PROFILE ||--o{ TESTIMONIAL : "featured_on"
-
-    %% Candidates, Issues, Policies, and Organizations all have many Posts
+    %% --- Polymorphic Posts & Threading ---
+    USER ||--o{ POST : "authors"
     CANDIDATE_PROFILE ||--o{ POST : "has_many"
+    VOTING_ORGANIZATION ||--o{ POST : "has_many"
     ISSUE ||--o{ POST : "has_many"
     POLICY ||--o{ POST : "has_many"
-    VOTING_ORGANIZATION ||--o{ POST : "has_many"
-    ELECTION_SET ||--o{ POST : "scopes"
-    USER ||--o{ POST : "authors"
+    POST ||--o{ POST : "replies_to (POST_REPLY)"
 
-    POST ||--o{ POST_REPLY : "contains"
-    USER ||--o{ POST_REPLY : "authors"
-    CANDIDATE_PROFILE ||--o{ POST_REPLY : "answers_officially"
-
-    POST ||--o{ POST_VOTE : "ranked_by"
-    USER ||--o{ POST_VOTE : "upvotes"
-    ISSUE ||--o{ ISSUE_VOTE : "ranked_by"
-    USER ||--o{ ISSUE_VOTE : "votes_on"
-
-    USER ||--o{ SUBSCRIPTION : "opts_into"
-    CANDIDATE_PROFILE ||--o{ SUBSCRIPTION : "notifies"
-    VOTING_ORGANIZATION ||--o{ SUBSCRIPTION : "broadcasts_to"
-    POST ||--o{ SUBSCRIPTION : "alerts"
-
-    ELECTION_SET {
-        string id PK "Deterministic slug from OpenNorth boundary URL"
-        string open_north_url "e.g. /boundaries/kitchener-wards/ward-10/"
-        string name "e.g. Ward 10 | Kitchener Centre"
-        string boundary_set_name "e.g. Kitchener ward | Ontario electoral district"
-        string tier "municipal | provincial | federal"
-        string external_id "nullable"
-        string city "nullable"
-        string province "nullable"
-        int pending_user_count "Sparse waitlist counter (>0 rendered)"
-        timestamp updated_at
-    }
-
-    USER_ELECTION_MEMBERSHIP {
-        string user_id FK
-        string election_set_id FK
-        string tier "municipal | provincial | federal"
-        timestamp confirmed_at
-    }
-
-    ISSUE {
-        uuid id PK
-        string slug
-        string title "Global in scope"
-        int global_popularity_score
-        int local_vote_count
-        timestamp last_activity_at
-    }
-
-    POLICY {
-        uuid id PK
-        uuid issue_id FK "Tags parent global Issue"
-        string governance_tier "Regional | Councilor | Mayoral | Provincial | Federal"
-        string election_set_id FK "Scoped to user federalist slice"
-        string code
-        string title
-        string summary
-    }
-
-    CANDIDATE_POLICY {
-        uuid id PK
-        uuid candidate_profile_id FK
-        uuid policy_id FK
-        string stance "Strong Support | Conditional Support | Phased Approach | Opposes"
-        string summary_rationale
-        string direct_quote
-        boolean is_key_plank
-    }
-
-    FILE {
-        uuid id PK
-        uuid candidate_profile_id FK
-        string file_type "bio_cv | platform_doc | media_clip | disclosure"
-        string title
-        string mime_type
-        string url
-        timestamp uploaded_at
-    }
-
+    %% --- Entity Definitions ---
     USER {
         string uid PK
         string email
@@ -277,18 +178,39 @@ erDiagram
         int subscriber_count
     }
 
-    ELECTION_RACE {
+    ISSUE {
         uuid id PK
-        uuid election_cycle_id FK
-        string election_set_id FK
-        string tier "Regional | Councilor | Mayoral | Provincial | Federal"
-        string district_name
-        date election_date
+        string slug
+        string title "Global in scope"
+        int global_popularity_score
+        int local_vote_count
+        timestamp last_activity_at
+    }
+
+    POLICY {
+        uuid id PK
+        uuid issue_id FK "Tags parent global Issue"
+        string governance_tier "Regional | Councilor | Mayoral | Provincial | Federal"
+        string election_set_id FK "Scoped to user federalist slice"
+        string code
+        string title
+        string summary
+    }
+
+    CANDIDATE_POLICY {
+        uuid id PK
+        uuid candidate_profile_id FK
+        uuid policy_id FK
+        string stance "Strong Support | Conditional Support | Phased Approach | Opposes"
+        string summary_rationale
+        string direct_quote
+        boolean is_key_plank
     }
 
     POST {
         uuid id PK
         uuid author_user_id FK
+        uuid parent_post_id FK "nullable (replaces/extends POST_REPLY)"
         uuid candidate_profile_id FK "nullable"
         uuid issue_id FK "nullable"
         uuid policy_id FK "nullable"
@@ -300,6 +222,113 @@ erDiagram
         int vote_score
         timestamp recent_activity_at
     }
+```
+
+
+```mermaid
+erDiagram
+    %% ==========================================
+    %% PAGE 2: SECONDARY ENTITIES & SUBSYSTEMS
+    %% ==========================================
+
+    %% --- Off-Sheet Port Stubs (Defined on Page 1) ---
+    P1_USER["[PAGE 1] USER"]
+    P1_CANDIDATE_PROFILE["[PAGE 1] CANDIDATE_PROFILE"]
+    P1_VOTING_ORGANIZATION["[PAGE 1] VOTING_ORGANIZATION"]
+    P1_ISSUE["[PAGE 1] ISSUE"]
+    P1_POLICY["[PAGE 1] POLICY"]
+    P1_POST["[PAGE 1] POST"]
+
+    %% --- Subsystem A: Geography & Electoral Boundaries ---
+    P1_USER }o--|| POSTAL_ZONE : "enters_on_waitlist"
+    POSTAL_ZONE }o--o{ ELECTION_SET : "resolves_candidates_via_opennorth"
+    P1_USER ||--o{ USER_ELECTION_MEMBERSHIP : "confirms_on_profile"
+    ELECTION_SET ||--o{ USER_ELECTION_MEMBERSHIP : "tracks_sparse_waitlist_count"
+    ELECTION_SET ||--o{ POLLING_SUBDIVISION : "divides_into"
+    POLLING_SUBDIVISION ||--|| POLLING_STATION : "assigned_to"
+
+    ELECTION_CYCLE ||--o{ ELECTION_RACE : "includes"
+    ELECTION_SET ||--o{ ELECTION_RACE : "hosts_at_boundary"
+    ELECTION_RACE ||--o{ P1_CANDIDATE_PROFILE : "contested_by"
+    ELECTION_RACE ||--o{ CIVIC_EVENT : "schedules"
+    ELECTION_SET ||--o{ P1_POLICY : "scopes_local_slice"
+    ELECTION_RACE ||--o{ P1_POLICY : "debates_at_tier"
+    ELECTION_SET ||--o{ P1_POST : "scopes"
+
+    %% --- Subsystem B: Campaign Assets, Records & Endorsements ---
+    P1_CANDIDATE_PROFILE ||--o{ FILE : "has_many"
+    P1_CANDIDATE_PROFILE ||--o{ VOTING_RECORD : "has_history"
+    P1_VOTING_ORGANIZATION ||--o{ ORG_ENDORSEMENT : "publishes_slate"
+    P1_CANDIDATE_PROFILE ||--o{ ORG_ENDORSEMENT : "receives"
+
+    %% --- Subsystem C: Voter Engagement, Pledges & Signals ---
+    P1_ISSUE ||--o{ USER_ISSUE_PREFERENCE : "weighted_by"
+    P1_USER ||--o{ USER_ISSUE_PREFERENCE : "configures"
+
+    P1_USER ||--o{ VOTER_PLEDGE : "casts"
+    P1_CANDIDATE_PROFILE ||--o{ VOTER_PLEDGE : "receives_independent_support"
+    P1_VOTING_ORGANIZATION ||--o{ VOTER_PLEDGE : "receives_org_support"
+
+    P1_USER ||--o{ LAWN_SIGN_REQUEST : "requests"
+    P1_CANDIDATE_PROFILE ||--o{ LAWN_SIGN_REQUEST : "fulfills"
+
+    P1_USER ||--o{ TESTIMONIAL : "writes"
+    P1_CANDIDATE_PROFILE ||--o{ TESTIMONIAL : "featured_on"
+
+    P1_POST ||--o{ POST_REPLY : "contains"
+    P1_USER ||--o{ POST_REPLY : "authors"
+    P1_CANDIDATE_PROFILE ||--o{ POST_REPLY : "answers_officially"
+
+    P1_POST ||--o{ POST_VOTE : "ranked_by"
+    P1_USER ||--o{ POST_VOTE : "upvotes"
+    P1_ISSUE ||--o{ ISSUE_VOTE : "ranked_by"
+    P1_USER ||--o{ ISSUE_VOTE : "votes_on"
+
+    P1_USER ||--o{ SUBSCRIPTION : "opts_into"
+    P1_CANDIDATE_PROFILE ||--o{ SUBSCRIPTION : "notifies"
+    P1_VOTING_ORGANIZATION ||--o{ SUBSCRIPTION : "broadcasts_to"
+    P1_POST ||--o{ SUBSCRIPTION : "alerts"
+
+    %% --- Secondary Entity Definitions ---
+    ELECTION_SET {
+        string id PK "Deterministic slug from OpenNorth boundary URL"
+        string open_north_url "e.g. /boundaries/kitchener-wards/ward-10/"
+        string name "e.g. Ward 10 | Kitchener Centre"
+        string boundary_set_name "e.g. Kitchener ward | Ontario electoral district"
+        string tier "municipal | provincial | federal"
+        string external_id "nullable"
+        string city "nullable"
+        string province "nullable"
+        int pending_user_count "Sparse waitlist counter (>0 rendered)"
+        timestamp updated_at
+    }
+
+    USER_ELECTION_MEMBERSHIP {
+        string user_id FK
+        string election_set_id FK
+        string tier "municipal | provincial | federal"
+        timestamp confirmed_at
+    }
+
+    ELECTION_RACE {
+        uuid id PK
+        uuid election_cycle_id FK
+        string election_set_id FK
+        string tier "Regional | Councilor | Mayoral | Provincial | Federal"
+        string district_name
+        date election_date
+    }
+
+    FILE {
+        uuid id PK
+        uuid candidate_profile_id FK
+        string file_type "bio_cv | platform_doc | media_clip | disclosure"
+        string title
+        string mime_type
+        string url
+        timestamp uploaded_at
+    }
+
 ```
 
 ---
