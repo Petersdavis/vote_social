@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1.7
+
+# Vote Social — Rust production image
+# ----------------------------------
+#
+# Builds the Axum backend into a tiny runtime image. The application only
+# needs the compiled binary, glibc, and CA certificates at runtime, so the
+# final stage uses distroless to keep the footprint as small as possible.
+
+ARG RUST_VERSION=1.83
+ARG DEBIAN_RELEASE=bookworm
+
+FROM rust:${RUST_VERSION}-${DEBIAN_RELEASE} AS builder
+
+WORKDIR /app
+
+# Build dependencies for common Rust crates. The backend currently targets
+# PostgreSQL through SQLx with rustls, so this stays intentionally small.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy the crate sources into the build stage.
+COPY Cargo.toml ./
+COPY src ./src
+
+# Build the release binary.
+RUN cargo build --release
+
+FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
+
+WORKDIR /app
+
+COPY --from=builder /app/target/release/vote-social-backend /usr/local/bin/vote-social-backend
+
+ENV BIND_ADDR=0.0.0.0:8080
+
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/local/bin/vote-social-backend"]
