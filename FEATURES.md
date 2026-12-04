@@ -22,15 +22,6 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   `VOTING_ORGANIZATION`), **JOURNALIST**, **PLATFORM ADMIN**.
 - **SYSTEM** — the Vote Social backend (Axum API + PostgreSQL/pgvector + Apalis
   background jobs).
-- **Pinned decision — single unified schema.** All relational data (identity,
-  civic geography, elections, content, engagement, trust, and vector embeddings)
-  lives in **one** PostgreSQL database and **one** migration lineage. There are no
-  per-feature databases or separate vector stores; `pgvector` is enabled as an
-  extension inside the same schema. Feature bullets below never imply a second
-  datastore.
-- **Pinned decision — this list is the requirements source.** The API
-  specification and the SQL schema are both derived from this document; a feature
-  that is not listed here is out of scope until it is added here.
 
 ---
 
@@ -101,15 +92,13 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
 - **USER** can have their location corroborated by IP/geolocation checks, and the
   **SYSTEM** persists the check result, observed region, and timestamp without
   storing raw IP addresses longer than needed.
-- **CANDIDATE** can claim an unmanaged candidate profile, and the **SYSTEM**
+- **USER** can take ownership of **CANDIDATE** via an email link, and the **SYSTEM**
   persists the claim request, the evidence supplied, and the resulting
   admin-ownership link once approved.
-- **ORG ADMIN** can prove control of an official organization or campaign domain
-  by publishing a DNS TXT record, and the **SYSTEM** persists the expected token,
-  the verification attempt history, and the verified-domain status.
+- **USER** can take ownership of an **ORG ADMIN** by an email link  **SYSTEM** persists the relationship.
 - **PLATFORM ADMIN** can review, approve, or reject a promotion request (user →
   candidate admin, user → organization admin), and the **SYSTEM** persists the
-  decision, reviewer, reason, and effective role grant.
+  decision, reviewer, reason, and effective role grant.  The decisions of a **PLATFORM ADMIN** supercede regular system behaviour.
 - **SYSTEM** enforces that promotion to candidate or organization admin requires
   the stricter verification tier, and rejects privileged actions from accounts
   that have not met it.
