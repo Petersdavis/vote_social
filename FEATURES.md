@@ -92,13 +92,21 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
 - **USER** can have their location corroborated by IP/geolocation checks, and the
   **SYSTEM** persists the check result, observed region, and timestamp without
   storing raw IP addresses longer than needed.
-- **USER** can take ownership of **CANDIDATE** via an email link, and the **SYSTEM**
-  persists the claim request, the evidence supplied, and the resulting
+- **USER** can request ownership of an unmanaged **CANDIDATE** profile through an
+  emailed claim link, and the **SYSTEM** persists the claim request, the evidence
+  supplied, its pending/approved/rejected state, and the resulting
   admin-ownership link once approved.
-- **USER** can take ownership of an **ORG ADMIN** by an email link  **SYSTEM** persists the relationship.
+- **USER** can request ownership of a **VOTING_ORGANIZATION** through an emailed
+  claim link, and the **SYSTEM** persists the claim request, the evidence
+  supplied, its pending/approved/rejected state, and the resulting
+  admin-ownership link once approved.
+- **ORG ADMIN** can prove control of an official organization or campaign domain
+  by publishing a DNS TXT record, and the **SYSTEM** persists the expected token,
+  the observed record, the verification result, and the verification timestamp.
 - **PLATFORM ADMIN** can review, approve, or reject a promotion request (user →
   candidate admin, user → organization admin), and the **SYSTEM** persists the
-  decision, reviewer, reason, and effective role grant.  The decisions of a **PLATFORM ADMIN** supercede regular system behaviour.
+  decision, reviewer, reason, and effective role grant. The decisions of a
+  **PLATFORM ADMIN** supersede regular system behaviour.
 - **SYSTEM** enforces that promotion to candidate or organization admin requires
   the stricter verification tier, and rejects privileged actions from accounts
   that have not met it.
@@ -109,6 +117,24 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   **no** admin user (an unmanaged page) and still be publicly viewable.
 - **USER** can earn verification-derived badges (e.g. verified constituent), and
   the **SYSTEM** persists the award and its provenance.
+
+## 3a. Waitlist & Early Access (Stage 1)
+
+- **USER** can join the waitlist by submitting an email address, and the
+  **SYSTEM** persists a unique waitlist entry with the signup timestamp and
+  acquisition source so demand can be measured.
+- **USER** can complete the multi-step waitlist registration (email capture, then
+  password or Google OAuth, then profile setup), and the **SYSTEM** persists
+  progress so a partially completed signup can be resumed.
+- **USER** can see a live count of how many people in their election set have
+  already joined, and the **SYSTEM** persists a sparse per-election-set counter
+  that is only surfaced when greater than zero.
+- **USER** can opt in to launch and election-cycle announcements while joining
+  the waitlist, and the **SYSTEM** persists that consent separately from the
+  signup record.
+- **PLATFORM ADMIN** can export and measure waitlist signups and acquisition
+  tracking, and the **SYSTEM** persists the analytics identifiers needed to
+  attribute each signup.
 
 ## 4. Civic Geography & Boundary Resolution
 
@@ -132,6 +158,10 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
 - **USER** can look up their assigned polling subdivision and polling station,
   and the **SYSTEM** persists the subdivision-to-station assignment and station
   address, hours, and accessibility details.
+- **USER** can view an interactive polling-place map with walking directions and
+  a voter ID guide for their confirmed boundaries, and the **SYSTEM** persists
+  the station coordinates and the accepted-ID guidance surfaced for each
+  election cycle.
 - **PLATFORM ADMIN** can import and refresh municipalities, postal codes,
   boundaries, and polling data, and the **SYSTEM** persists import provenance and
   last-updated timestamps.
@@ -180,6 +210,15 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   **SYSTEM** derives and persists the counts needed to compute it.
 - **USER** can see whether a candidate profile is claimed or unmanaged, and the
   **SYSTEM** persists the claim state on the profile.
+- **USER** can watch bite-sized debate and town-hall clips indexed by issue, and
+  the **SYSTEM** persists each clip's media reference, duration, and the issues
+  it is indexed against.
+- **USER** can see a candidate's key issues and "your vote" indicator on their
+  card, and the **SYSTEM** derives both from persisted issue links and the
+  viewer's own pledge record.
+- **USER** can see a candidate's organization badges and unaffiliated-voter
+  count on their card, and the **SYSTEM** derives them from persisted
+  endorsements and pledge records.
 
 ## 7. Voting Organizations / Voting Blocks
 
@@ -202,6 +241,12 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   **SYSTEM** persists the broadcast, its audience selection, and delivery status.
 - **USER** can subscribe to or unsubscribe from an organization, and the
   **SYSTEM** persists the subscription state and mute flag.
+- **USER** can read organization-published voter guides alongside candidate
+  cards, and the **SYSTEM** persists each guide's owning organization, scope
+  (boundary and race), and published content.
+- **USER** can see an "unaffiliated voter" count next to organization-aligned
+  counts, and the **SYSTEM** derives it from persisted pledges that name no
+  organization.
 
 ## 8. Issues (Global Scope)
 
@@ -223,6 +268,11 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   over persisted issue titles and summaries.
 - **USER** can see which policies are attached to an issue, and the **SYSTEM**
   persists the issue-to-policy relationship.
+- **USER** can see their own vote state on an issue, and the **SYSTEM** persists
+  the per-user vote so the UI can show and toggle it.
+- **USER** can see a global popularity score and a boundary-local vote count for
+  each issue, and the **SYSTEM** persists both aggregates so the same issue can
+  rank differently in different jurisdictions.
 
 ## 9. Policies (Jurisdiction-Scoped)
 
@@ -240,6 +290,12 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   given governance tier, and the **SYSTEM** supports tier-scoped issue queries.
 - **USER** can link a policy to the election race that debates it, and the
   **SYSTEM** persists the policy-to-race association.
+- **USER** can see a policy's optional stance/position metadata, and the
+  **SYSTEM** persists the stance value on the policy record itself in addition
+  to any per-candidate stance.
+- **USER** can see verified candidate Q&A replies with citations to the policies
+  they reference, and the **SYSTEM** persists the reply-to-policy citation links
+  so answers stay traceable to a stance.
 
 ## 10. Posts, Threads & Forum
 
@@ -268,6 +324,12 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   **SYSTEM** persists the moderation action, actor, and reason.
 - **SYSTEM** runs automated content moderation on new posts, and persists the
   moderation verdict and score alongside the content.
+- **USER** can see a post's vote score and recent-activity timestamp, and the
+  **SYSTEM** persists both so threads can be ranked by activity or by votes.
+- **USER** can see a post's title and body, and the **SYSTEM** persists the
+  authored content with its author and any on-behalf-of entity.
+- **USER** can see a post's auto-assigned boundary, and the **SYSTEM** persists
+  the boundary link so the post appears in the correct local feed.
 
 ## 11. Pledges (Voter & Organization)
 
@@ -288,6 +350,11 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   and the **SYSTEM** maintains persisted counters consistent with pledge records.
 - **SYSTEM** awards karma for casting a pledge, and persists the ledger entry
   linked to the pledge.
+- **VOTER** can see their own pledge on a candidate card ("your vote" badge), and
+  the **SYSTEM** resolves it from the persisted pledge for the viewer's race.
+- **USER** can see a candidate's direct pledge count and delegated
+  organization-pledge count separately, and the **SYSTEM** persists both
+  counters on the candidate profile.
 
 ## 12. Lawn Signs, Volunteering & Supporter Actions
 
@@ -303,6 +370,8 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
 - **VOTER** can cancel an RSVP, and the **SYSTEM** persists the cancellation.
 - **CANDIDATE** can see the roster of volunteers for an event, and the **SYSTEM**
   returns persisted RSVPs scoped to the owning campaign.
+- **CANDIDATE** can publish volunteer and canvass shifts, and the **SYSTEM**
+  persists each shift's owning campaign, time window, location, and capacity.
 
 ## 13. Testimonials & Endorsements
 
@@ -318,6 +387,9 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   persists the featured selection.
 - **USER** can report an abusive testimonial, and the **SYSTEM** persists the
   report for moderation.
+- **USER** can see peer voter testimonials in the candidate profile sidebar, and
+  the **SYSTEM** returns them ordered by recency with the author's public
+  attribution only.
 
 ## 14. Messaging & Direct Communication
 
@@ -335,6 +407,9 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   the block so messages are rejected or hidden.
 - **SYSTEM** rate-limits outbound messaging per sender, and persists the counters
   used to enforce the limit.
+- **USER** can start a conversation from a candidate profile, and the **SYSTEM**
+  persists the thread with the candidate or organization as the recipient
+  entity so replies stay attached to the right page.
 
 ## 15. Subscriptions & Notifications
 
@@ -357,6 +432,11 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   them for retry and audit.
 - **SYSTEM** processes notification fan-out as background jobs, and persists job
   state so failures are retried rather than lost.
+- **USER** can follow an issue, and the **SYSTEM** persists the issue as a
+  subscription target so issue activity can drive notifications.
+- **USER** can see their followed issues, candidates, and organizations in one
+  dashboard list, and the **SYSTEM** returns them from the persisted
+  subscription records.
 
 ## 16. Karma, Badges & Reputation
 
@@ -373,6 +453,12 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   event so it is not granted twice.
 - **PLATFORM ADMIN** can create or retire badge definitions, and the **SYSTEM**
   persists their active state without deleting historical awards.
+- **USER** can see a badge's title, description, category, and icon, and the
+  **SYSTEM** persists the badge definition separately from per-user awards so
+  definitions can evolve without rewriting history.
+- **USER** can see their karma history with a reason code and source reference
+  for each entry, and the **SYSTEM** persists the append-only ledger rows those
+  entries are rendered from.
 
 ## 17. Files & Media
 
@@ -387,6 +473,10 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   outcome.
 - **USER** can browse the files attached to a candidate or organization, and the
   **SYSTEM** returns them grouped by file type.
+- **USER** can see a file's title and MIME type before opening it, and the
+  **SYSTEM** persists both so downloads can be labelled and filtered.
+- **USER** can see which entity (candidate profile or organization) owns a file,
+  and the **SYSTEM** persists the owning-entity reference alongside the uploader.
 
 ## 18. Search, Discovery & Feeds
 
@@ -405,6 +495,14 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   persists the selections behind the card so it can be regenerated.
 - **USER** can see trending issues by velocity within a boundary, and the
   **SYSTEM** persists the time-series vote data needed to compute velocity.
+- **USER** can see a searchable feed of issues ranked by recent activity and
+  attached policies, and the **SYSTEM** persists the activity timestamps and
+  policy links that ranking depends on.
+- **USER** can see a simplified "top issues by vote" column, and the **SYSTEM**
+  supports ordering by persisted vote counts scoped to the viewer's boundaries.
+- **USER** can see organization and voter guides in the election summary sidebar,
+  and the **SYSTEM** returns them from persisted guide records scoped to the
+  viewer's boundaries.
 
 ## 19. Semantic Search & Embeddings (pgvector)
 
@@ -433,6 +531,12 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   **SYSTEM** exposes the same persisted aggregates used by the in-app heatmaps.
 - **USER** can embed a live riding summary widget on an external site, and the
   **SYSTEM** serves a public, read-only endpoint scoped to a boundary and cycle.
+- **JOURNALIST** can compare candidates' stated stances against their recorded
+  roll-call votes, and the **SYSTEM** persists both the stance and the vote
+  record with immutable timestamps so the comparison is reproducible.
+- **JOURNALIST** can search a timestamped archive of forum answers and official
+  replies, and the **SYSTEM** persists immutable created/edited timestamps on
+  every authored post so the archive cannot be silently rewritten.
 
 ## 21. Administration, Moderation & Audit
 
@@ -447,6 +551,18 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   role grants that authorization is derived from.
 - **SYSTEM** keeps an append-only audit log for privileged operations, and
   persists it in the same unified schema.
+- **PLATFORM ADMIN** can pre-populate candidates and organizations from
+  Elections Canada, provincial, and municipal sources, and the **SYSTEM**
+  persists each imported record with its source and import provenance.
+- **PLATFORM ADMIN** can define admin-ownership rules for candidate and
+  organization pages, and the **SYSTEM** persists the rule set that promotion
+  checks are evaluated against.
+- **PLATFORM ADMIN** can pre-populate known organizations and NGOs, and the
+  **SYSTEM** persists each seeded organization with its category and source so
+  it can be reconciled on later imports.
+- **PLATFORM ADMIN** can maintain the election-cycle database, and the **SYSTEM**
+  persists cycles and their races with the dates and tiers that drive every
+  ballot and calendar view.
 
 ## 22. Platform-Wide Non-Functional Requirements
 
@@ -464,6 +580,13 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
   observability.
 - **SYSTEM** records structured logs and metrics for every request, and persists
   correlation identifiers so a user action can be traced end to end.
+- **SYSTEM** keeps all relational and vector data in one PostgreSQL database
+  (the pinned single unified schema), and persists every object listed in the
+  traceability table below in that same schema — there is no second database and
+  no separate vector store.
+- **SYSTEM** exposes the same persisted aggregates to the in-app views and to
+  public read-only widgets, and persists them once so the two surfaces cannot
+  disagree.
 
 ---
 
@@ -473,11 +596,12 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
 | --- | --- | --- |
 | 1. Identity, Account & Session | `/auth/*`, `/me/security` | `user`, `user_credential`, `oauth_identity`, `session`, `audit_log` |
 | 2. Personal Profile | `/me/profile` | `user`, `user_profile`, `file` |
-| 3. Trust & Verification | `/me/verification`, `/admin/promotions` | `verification`, `domain_verification`, `entity_admin` |
+| 3. Trust & Verification | `/me/verification`, `/admin/promotions` | `verification`, `domain_verification`, `entity_admin`, `entity_claim` |
+| 3a. Waitlist & Early Access | `/waitlist`, `/admin/waitlist` | `waitlist_signup`, `boundary` (sparse counter) |
 | 4. Civic Geography | `/postal-zones`, `/boundaries`, `/polling` | `postal_zone`, `boundary`, `user_boundary`, `polling_subdivision`, `polling_station` |
-| 5. Elections & Calendar | `/elections`, `/races`, `/calendar` | `election_cycle`, `election_race`, `civic_event` |
+| 5. Elections & Calendar | `/elections`, `/races`, `/calendar` | `election_cycle`, `election_race`, `civic_event`, `election_result` |
 | 6. Candidates | `/candidates` | `candidate_profile`, `candidate_survey_answer`, `voting_record`, `file` |
-| 7. Organizations | `/organizations` | `voting_organization`, `org_endorsement` |
+| 7. Organizations | `/organizations` | `voting_organization`, `org_endorsement`, `voter_guide` |
 | 8. Issues | `/issues` | `issue`, `issue_vote` |
 | 9. Policies | `/policies` | `policy`, `policy_stance` |
 | 10. Posts & Forum | `/posts` | `post`, `post_vote`, `moderation_action` |
@@ -491,7 +615,7 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
 | 18. Search & Feeds | `/search`, `/feed` | `issue`, `policy`, `post`, `candidate_profile`, `voting_organization` |
 | 19. Embeddings | `/search/semantic` | `embedding` (pgvector, same schema) |
 | 20. Press Tools | `/press/*`, `/public/widgets/*` | `user`, `voting_record`, `post`, `issue` |
-| 21. Administration & Audit | `/admin/*` | `audit_log`, `moderation_action`, `report` |
+| 21. Administration & Audit | `/admin/*` | `audit_log`, `moderation_action`, `report`, `import_run` |
 | 22. Non-Functional | `/health`, all endpoints | `_sqlx_migrations`, `background_job` |
 
 > **Schema note (pinned):** every object in the right-hand column lives in the
