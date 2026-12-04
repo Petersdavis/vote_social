@@ -1,0 +1,139 @@
+{
+  "project": "vote_social",
+  "status_values": [
+    "pending",
+    "in_progress",
+    "blocked",
+    "review",
+    "done"
+  ],
+  "tasks": [
+    {
+      "id": "task-001",
+      "title": "Create Rust development container",
+      "phase": "phase-1",
+      "status": "in_progress",
+      "requirements": [
+        "Docker",
+        "Rust",
+        "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
+        "[Pinned Decision] for the sql schema my preference is to maintain a single unified schema."
+      ],
+      "context": [
+        "Set up a development environment for Rust"
+      ],
+      "depends_on": [],
+      "notes": "Provisioning ephemeral workspace and starting execution."
+    },
+    {
+      "id": "task-002",
+      "title": "Create docker-compose.yml for backend application",
+      "phase": "phase-1",
+      "status": "pending",
+      "requirements": [
+        "Docker Compose",
+        "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
+        "[Pinned Decision] for the sql schema my preference is to maintain a single unified schema."
+      ],
+      "context": [
+        "Define services and dependencies for the backend application"
+      ],
+      "depends_on": [
+        "task-001"
+      ],
+      "notes": "Include services for the Rust application and any necessary databases or dependencies."
+    },
+    {
+      "id": "task-003a",
+      "title": "Read documentation and draft initial feature list",
+      "phase": "phase-1",
+      "status": "pending",
+      "requirements": [
+        "Project requirements",
+        "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
+        "[Pinned Decision] for the sql schema my preference is to maintain a single unified schema."
+      ],
+      "context": [
+        "vote_social/README.md"
+      ],
+      "depends_on": [],
+      "notes": ""
+    },
+    {
+      "id": "task-003b",
+      "title": "Refine feature list with stakeholder input",
+      "phase": "phase-1",
+      "status": "pending",
+      "requirements": [
+        "Initial feature list",
+        "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
+        "[Pinned Decision] for the sql schema my preference is to maintain a single unified schema."
+      ],
+      "context": [
+        "FEATURES.md"
+      ],
+      "depends_on": [
+        "task-003a"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "task-004",
+      "title": "Define application API layer from feature set",
+      "phase": "phase-1",
+      "status": "pending",
+      "requirements": [
+        "Feature set definition",
+        "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
+        "[Pinned Decision] for the sql schema my preference is to maintain a single unified schema."
+      ],
+      "context": [
+        "Translate features into API endpoints"
+      ],
+      "depends_on": [
+        "task-003b"
+      ],
+      "notes": "Create an API specification document outlining endpoints, methods, and data structures."
+    },
+    {
+      "id": "develop-sql-schema",
+      "title": "Develop SQL schema",
+      "phase": "phase-1",
+      "status": "pending",
+      "requirements": [
+        "Feature set definition",
+        "Mermaid diagrams",
+        "[Pinned Decision] Decide on unified or separate schemas for SQL and pgvector",
+        "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
+        "[Pinned Decision] Maintain a single unified schema as per prior human feedback.",
+        "[Pinned Decision] for the sql schema my preference is to maintain a single unified schema."
+      ],
+      "context": [
+        "Design traditional SQL database schema"
+      ],
+      "depends_on": [
+        "task-003b"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "develop-pgvector-schema",
+      "title": "Develop pgvector schema",
+      "phase": "phase-1",
+      "status": "pending",
+      "requirements": [
+        "Feature set definition",
+        "Mermaid diagrams",
+        "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
+        "[Pinned Decision] for the sql schema my preference is to maintain a single unified schema."
+      ],
+      "context": [
+        "Design pgvector extensions for database schema"
+      ],
+      "depends_on": [
+        "task-003b"
+      ],
+      "notes": ""
+    }
+  ]
+}

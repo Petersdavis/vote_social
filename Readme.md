@@ -59,6 +59,31 @@ Success criteria:
 - Signups can be captured and measured
 - We can test messaging, design, and interest without building the full backend
 
+## Implementation Direction
+
+The initial implementation will keep the public marketing and waitlist experience on Firebase Hosting while moving the application backend onto a separate VPS-hosted API stack.
+
+### Deployment Split
+
+- **Static frontend:** continue serving the website through Firebase Hosting
+- **API / application backend:** deploy to the available VPS at `ssh ubuntu@51.161.103.215`
+- **Database:** run PostgreSQL with `pgvector` for relational data and vector embeddings
+
+### Backend Stack
+
+The API layer will use:
+
+- **Axum** as the web server framework
+- **SQLx** for database access and query validation
+- **Apalis + apalis-postgres** for background task processing
+
+### Why this split
+
+- Keeps the public site easy to deploy and update independently
+- Separates the application API from the static frontend so the backend can evolve without disrupting hosting
+- Supports vector search and embedding workflows directly in Postgres through `pgvector`
+- Gives us a conventional Rust service stack for HTTP APIs, persistence, and async jobs
+
 ### Stage 2: Foundation Build
 
 Goal: implement the minimum platform infrastructure needed for a reliable first release.
