@@ -1,0 +1,12 @@
+# Build artifacts and local state that must never be sent to the Docker daemon.
+target/
+**/target/
+.git/
+.gitignore
+.env
+.env.*
+*.log
+*.pid
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,109 @@
+# syntax=docker/dockerfile:1.7
+#
+# Vote Social — Rust development container
+# ----------------------------------------
+# Provides a reproducible Rust toolchain for the Vote Social backend
+# (Axum + SQLx + Apalis + PostgreSQL/pgvector, per Readme.md).
+#
+# Build:
+#   docker build -f backend/Dockerfile.dev -t vote-social-backend-dev backend
+#
+# Use:
+#   docker run --rm -it -v "$PWD/backend:/app" -w /app vote-social-backend-dev bash
+#
+# The image is intentionally a *development* image: it ships the compiler,
+# formatter, linter, test tooling, SQLx CLI and a Postgres client, but does not
+# build the application itself. Source is bind-mounted at runtime so edits are
+# picked up without rebuilding the image.
+
+ARG RUST_VERSION=1.83
+ARG DEBIAN_RELEASE=bookworm
+
+FROM rust:${RUST_VERSION}-${DEBIAN_RELEASE} AS dev
+
+# ---------------------------------------------------------------------------
+# System packages
+# ---------------------------------------------------------------------------
+# - build-essential / pkg-config / libssl-dev: native deps for common crates
+#   (openssl, ring, etc.)
+# - libpq-dev: required by sqlx's postgres driver and sqlx-cli
+# - postgresql-client: psql for inspecting the unified schema
+# - clang / lld: faster linking and needed by some crates (e.g. bindgen)
+# - git, curl, ca-certificates, jq: everyday tooling
+# - sudo: lets the non-root dev user install ad-hoc packages
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        clang \
+        curl \
+        git \
+        jq \
+        libpq-dev \
+        libssl-dev \
+        lld \
+        pkg-config \
+        postgresql-client \
+        sudo \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---------------------------------------------------------------------------
+# Rust components & cargo tooling
+# ---------------------------------------------------------------------------
+RUN rustup component add \
+        rustfmt \
+        clippy \
+        rust-src \
+    && rustup target add x86_64-unknown-linux-gnu
+
+# Cargo subcommands used by the backend workflow.
+#   cargo-watch      -> hot reload during development
+#   cargo-nextest    -> faster test runner
+#   cargo-audit      -> dependency vulnerability scanning
+RUN cargo install --locked \
+        cargo-watch \
+        cargo-nextest \
+        cargo-audit
+
+# sqlx-cli is installed separately because it needs its own feature selection
+# (rustls instead of native-tls, postgres only) for the unified schema.
+RUN cargo install --locked sqlx-cli --no-default-features --features rustls,postgres
+
+# ---------------------------------------------------------------------------
+# Non-root development user
+# ---------------------------------------------------------------------------
+# The host UID/GID can be overridden at build time so bind-mounted files keep
+# sane ownership:
+#   docker build --build-arg DEV_UID=$(id -u) --build-arg DEV_GID=$(id -g) ...
+ARG DEV_UID=1000
+ARG DEV_GID=1000
+
+RUN groupadd --gid "${DEV_GID}" dev 2>/dev/null || true \
+    && useradd --uid "${DEV_UID}" --gid "${DEV_GID}" --create-home --shell /bin/bash dev \
+    && echo "dev ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/dev \
+    && chmod 0440 /etc/sudoers.d/dev
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
+ENV CARGO_HOME=/usr/local/cargo \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_TERM_COLOR=always \
+    CARGO_INCREMENTAL=1 \
+    RUST_BACKTRACE=1 \
+    SQLX_OFFLINE=true \
+    DATABASE_URL=postgres://vote_social:vote_social@db:5432/vote_social
+
+# Pre-create the cargo registry/git caches so they can be mounted as volumes
+# and shared between container runs.
+RUN mkdir -p "${CARGO_HOME}/registry" "${CARGO_HOME}/git" \
+    && chown -R "${DEV_UID}:${DEV_GID}" "${CARGO_HOME}"
+
+WORKDIR /app
+
+USER dev
+
+# Warm the toolchain so `cargo build` inside the container is fast on first use.
+RUN cargo --version && rustc --version && sqlx --version
+
+CMD ["bash"]
