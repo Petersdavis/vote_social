@@ -57,6 +57,7 @@ responsibility and the lineage stays readable. They must be applied in order.
 | `0017_embeddings_pgvector.sql` | 19 | `embedding` (pgvector), `embedding_job_progress` |
 | `0018_admin_import_and_jobs.sql` | 3a, 21, 22 | `waitlist_signup`, `import_run`, `admin_ownership_rule`, `background_job` |
 | `0019_cross_references_and_triggers.sql` | 22 | deferred FKs, `updated_at` triggers |
+| `0020_pgvector_search.sql` | 19 | `embedding.content_hash`, tuned HNSW index, `semantic_search()` / `related_content()` functions |
 
 ## Conventions
 
@@ -80,6 +81,50 @@ responsibility and the lineage stays readable. They must be applied in order.
   persisted and kept consistent with their source rows by the API layer.
 - **Sparse counters** — `boundary.pending_user_count` is only surfaced when
   `> 0` (feature 3a, feature 4).
+
+## pgvector search layer (feature 19)
+
+The `embedding` table (migration `0017`) stores one vector per
+`(source_type, source_id, model_name)` in the **same unified schema**. Migration
+`0020` adds the search layer on top of it — still in the same database, with no
+separate vector store:
+
+- **`embedding.content_hash`** — a fingerprint of the source text the vector was
+  computed from. The re-embed job compares it against the current source text to
+  detect stale vectors cheaply (feature 19, bullet 4), instead of diffing full
+  text or relying only on `source_revision`.
+- **`embedding_vector_hnsw_idx`** — an HNSW index over `vector_cosine_ops` with
+  explicit `m = 16` and `ef_construction = 64`, so recall/latency trade-offs are
+  documented and reproducible rather than left at library defaults.
+- **`semantic_search(query_embedding, source_types, scope_boundary, match_limit)`**
+  — cosine-distance nearest-neighbour search over `embedding`, optionally
+  filtered by source type and scoped to a single `boundary_url`. Boundary
+  scoping is a plain `WHERE` on the same table, which is only possible because
+  relational and vector data share one schema (feature 19, bullet 2).
+- **`related_content(source_type, source_id, match_limit)`** — reuses a source
+  row's own stored embedding to find the nearest *other* content, backing
+  `GET /search/related` (feature 19, bullet 3).
+
+Both functions return `(source_type, source_id, model_name, distance)` where
+`distance` is cosine distance in `[0, 2]` (lower is closer), matching the
+`distance` field in the `SemanticSearchResults` / `RelatedResults` payloads in
+[`API.md`](API.md).
+
+The flow below shows how a semantic query stays inside the single unified
+database — the query vector, the `embedding` rows, and the `boundary` scoping
+all live in the same PostgreSQL instance:
+
+```mermaid
+flowchart LR
+    Q["GET /search/semantic<br/>q=affordable+housing"] --> E["Embed query text<br/>(text-embedding-3-small)"]
+    E --> F["semantic_search(<br/>query_embedding,<br/>source_types,<br/>scope_boundary,<br/>match_limit)"]
+    F --> T[("embedding<br/>vector(1536)<br/>HNSW cosine index")]
+    T --> S["JOIN / filter on<br/>boundary_url"]
+    S --> R["Ranked results<br/>(source_type, source_id, distance)"]
+
+    RC["GET /search/related<br/>type=policy&id=..."] --> RF["related_content(<br/>source_type, source_id,<br/>match_limit)"]
+    RF --> T
+```
 
 ## Entity-relationship diagrams
 
@@ -458,7 +503,7 @@ Every table below lives in the single unified `public` schema. The
 | `badge_definition` | 16 | Badge catalogue (slug, category, threshold, active state). |
 | `user_badge` | 16 | Per-user award with featured flag + provenance. |
 | `file` | 17 | Uploaded file record with owner entity, type, MIME, URL, validation. |
-| `embedding` | 19 | pgvector embedding per (source, model) in the same schema. |
+| `embedding` | 19 | pgvector embedding per (source, model) in the same schema, with `content_hash` for stale-vector detection. |
 | `embedding_job_progress` | 19 | Resumable embedding backfill progress. |
 | `import_run` | 4, 21 | Provenance + outcome for data imports. |
 | `admin_ownership_rule` | 21 | Rules promotion checks are evaluated against. |
