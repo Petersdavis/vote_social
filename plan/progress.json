@@ -12,7 +12,7 @@
       "id": "task-001",
       "title": "Create Rust development container",
       "phase": "phase-1",
-      "status": "review",
+      "status": "done",
       "requirements": [
         "Docker",
         "Rust",
@@ -23,13 +23,13 @@
         "Set up a development environment for Rust"
       ],
       "depends_on": [],
-      "notes": "Attempt 1: Executed changes. Validation: I'll start by exploring the workspace and reading the collaboration rules."
+      "notes": "Approved and merged upon passing review and tests."
     },
     {
       "id": "task-002",
       "title": "Create docker-compose.yml for backend application",
       "phase": "phase-1",
-      "status": "pending",
+      "status": "in_progress",
       "requirements": [
         "Docker Compose",
         "[Pinned Decision] Can you read the documentation in vote_social/README.md   and write a bullet list in FEATURES.md.   Each bullet should be framed from the USER perspective, i.e. USER can verify their identity via 3rd party identity verification service and verification status is persisted on SYSTEM. USER can preform CRUD operations on their personal profile.  ect.    This is a clearer definition of the task.  To the best of the ability of the agent the list should be exhaustive and should serve to identify requirements for the API and the SCHEMA.",
@@ -41,7 +41,7 @@
       "depends_on": [
         "task-001"
       ],
-      "notes": "Include services for the Rust application and any necessary databases or dependencies."
+      "notes": "Provisioning ephemeral workspace and starting execution."
     },
     {
       "id": "task-003a",
