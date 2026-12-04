@@ -81,12 +81,26 @@ the API layer is built out from that specification.
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/ready` | Readiness probe |
 
-## Validating the API specification
+## Database schema
+
+The schema is defined as versioned SQL migrations under
+[`migrations/`](migrations/) and documented in
+[`../docs/SCHEMA.md`](../docs/SCHEMA.md). Vote Social uses a **single unified
+PostgreSQL schema**: relational data and `pgvector` embeddings live in one
+database (see the pinned decision in `docs/SCHEMA.md`).
+
+```bash
+sqlx migrate run          # apply migrations to the unified schema
+```
+
+## Validating the API specification and schema
 
 `docs/API.md` is machine-checked against `FEATURES.md` so the feature set stays
-fully translated into endpoints:
+fully translated into endpoints, and the migrations are checked against both
+documents so every persisted object exists:
 
 ```bash
 node scripts/validate-api.mjs
 node scripts/validate-features.mjs
+node scripts/validate-schema.mjs
 ```
