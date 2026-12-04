@@ -4,7 +4,10 @@ Axum + SQLx + Apalis backend for Vote Social, backed by a **single unified
 PostgreSQL schema** with the `pgvector` extension.
 
 See [`../FEATURES.md`](../FEATURES.md) for the authoritative, user-perspective
-feature list that the API and schema are derived from.
+feature list that the API and schema are derived from, and
+[`../docs/API.md`](../docs/API.md) for the API specification (endpoints,
+methods, and data structures) that translates that feature list into the HTTP
+surface implemented here.
 
 ## Development container
 
@@ -69,7 +72,21 @@ sqlx migrate run          # applies migrations to the unified schema
 
 ## Endpoints
 
+The full API surface is specified in [`../docs/API.md`](../docs/API.md). Only the
+health/readiness endpoints are implemented so far; feature routes are added as
+the API layer is built out from that specification.
+
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/ready` | Readiness probe |
+
+## Validating the API specification
+
+`docs/API.md` is machine-checked against `FEATURES.md` so the feature set stays
+fully translated into endpoints:
+
+```bash
+node scripts/validate-api.mjs
+node scripts/validate-features.mjs
+```

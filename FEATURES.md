@@ -621,3 +621,9 @@ indexes). Each bullet therefore doubles as an acceptance criterion.
 > **Schema note (pinned):** every object in the right-hand column lives in the
 > single unified PostgreSQL schema. The `embedding` table uses the `pgvector`
 > extension in that same database — there is no separate vector store.
+
+> **API note:** the concrete endpoints, methods, request/response data
+> structures, and authorization rules that implement this feature list are
+> specified in [`docs/API.md`](docs/API.md). That document maps one-to-one to the
+> numbered sections above and is validated against this file by
+> `scripts/validate-api.mjs`.
