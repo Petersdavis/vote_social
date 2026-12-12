@@ -75,7 +75,7 @@ database and no separate vector store.
 | `POST` | `/auth/login` | public | Sign in with email + password, returns tokens. |
 | `POST` | `/auth/oauth/google` | public | Exchange a Google OAuth code for a session. |
 | `POST` | `/auth/verify-email` | public | Consume a time-limited email verification token. |
-| `POST` | `/auth/verify-email/resend` | USER | Re-send the verification email. |
+| `POST` | `/auth/verify-email/resend` | public | Re-send the verification email. |
 | `POST` | `/auth/password/forgot` | public | Request a password reset token. |
 | `POST` | `/auth/password/reset` | public | Consume a reset token and set a new password. |
 | `POST` | `/auth/refresh` | USER | Exchange a refresh token for a new access token. |
@@ -94,6 +94,16 @@ database and no separate vector store.
 // RegisterRequest
 { "email": "voter@example.com", "password": "s3cret-min-12-chars" }
 
+// RegisterResponse — 201 Created
+// Registration does NOT sign the user in: the account must verify its email
+// first, so the response reports the persisted account state, not a TokenPair.
+{
+  "user_id": "3f1c9a52-6a4e-4f0e-9a1e-2b7c8d9e0f11",
+  "email": "voter@example.com", // normalised (trimmed + lower-cased)
+  "email_verified": false,      // flips to true once /auth/verify-email succeeds
+  "created_at": "2025-01-02T00:00:00Z"
+}
+
 // LoginRequest
 { "email": "voter@example.com", "password": "s3cret-min-12-chars" }
 
@@ -105,6 +115,22 @@ database and no separate vector store.
 
 // VerifyEmailRequest
 { "token": "evt_..." }
+
+// VerifyEmailResponse — 200 OK
+{
+  "user_id": "3f1c9a52-6a4e-4f0e-9a1e-2b7c8d9e0f11",
+  "email": "voter@example.com",
+  "email_verified": true,
+  "verified_at": "2025-01-02T00:05:00Z"
+}
+
+// ResendVerificationRequest
+{ "email": "voter@example.com" }
+
+// ResendVerificationResponse — 200 OK
+// Deliberately uniform whether or not an unverified account exists, so the
+// endpoint cannot be used to enumerate registered email addresses.
+{ "sent": true }
 
 // PasswordResetRequest
 { "token": "prt_...", "new_password": "n3w-s3cret-min-12" }
@@ -135,6 +161,63 @@ database and no separate vector store.
   metadata.
 - `DELETE /me` deactivates the account and records the retention policy applied
   to authored content (retained, anonymized, or removed).
+
+**Registration (`POST /auth/register`)**
+
+- The email is normalised (trimmed and lower-cased) before it is persisted, so
+  `Voter@Example.com` and `voter@example.com` are the same account. The
+  `user_email_unique` constraint is the authority: a second registration for an
+  existing address returns `409 email_already_registered`.
+- The password is hashed with **Argon2id** and stored in
+  `user_credential.password_hash`; the plaintext never reaches the database or
+  the logs. The account row and its credential are written atomically.
+- Validation runs at the API boundary and collects *all* field problems in one
+  response (`422 validation_failed`, one entry per field in the error details):
+  - `email` — `required`, `invalid_format` (exactly one `@`, dotted domain, no
+    whitespace), `too_long` (> 254 chars).
+  - `password` — `required`, `invalid_format` (all whitespace), `too_short`
+    (< 12 chars), `too_long` (> 1024 chars).
+- Registration issues a time-limited (24 h), single-use verification token,
+  persists only its SHA-256 hash in `email_verification_token.token_hash`, and
+  emails the plaintext token in a verification link. The plaintext token is
+  never persisted.
+- A `user.signup` row is appended to `audit_log` with the account as actor and
+  target.
+
+**Email verification (`POST /auth/verify-email`)**
+
+- The token is looked up by hash; an unknown, already-consumed, or expired token
+  returns `400 invalid_verification_token` (the three cases are deliberately
+  indistinguishable to the client).
+- On success the token is marked consumed (`consumed_at`) and the account's
+  `email_verified_at` is set in the same operation, so a token can never be
+  redeemed twice.
+- Verifying an account that is already verified returns
+  `409 email_already_verified`; a suspended or deactivated account returns
+  `403 account_suspended` / `403 account_deactivated`.
+- A `user.email_verified` row is appended to `audit_log`.
+
+**Resend (`POST /auth/verify-email/resend`)**
+
+- The response is always `200 { "sent": true }`, whether or not an unverified
+  account exists, so the endpoint cannot be used to enumerate registered emails.
+- Re-issuing invalidates every outstanding unconsumed token for the account, so
+  only the newest link works. Verified, suspended, and deactivated accounts get
+  no new token (but still receive the uniform response).
+- A `user.email_verification_sent` row is appended to `audit_log` when a token
+  is actually re-issued.
+
+**Error codes for this section**
+
+| Status | `error.code` | When |
+| --- | --- | --- |
+| `422` | `validation_failed` | A request field failed validation (see the error details). |
+| `409` | `email_already_registered` | `POST /auth/register` for an existing email. |
+| `400` | `invalid_verification_token` | Token unknown, consumed, or expired. |
+| `409` | `email_already_verified` | Token valid but the account is already verified. |
+| `403` | `account_suspended` | The account is suspended. |
+| `403` | `account_deactivated` | The account is deactivated. |
+| `500` | `internal_error` | Persistence or hashing failure. |
 
 ---
 

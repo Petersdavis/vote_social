@@ -82,6 +82,50 @@ responsibility and the lineage stays readable. They must be applied in order.
 - **Sparse counters** — `boundary.pending_user_count` is only surfaced when
   `> 0` (feature 3a, feature 4).
 
+## Registration & email verification persistence (feature 1)
+
+The registration and email-verification endpoints in [`API.md`](API.md) §1 are
+backed by four tables from migration `0002_identity_account_session.sql`. The
+table below is the contract the API layer relies on; the migration is the
+authority.
+
+| Table | Column | Type | Constraint / meaning |
+| --- | --- | --- | --- |
+| `user` | `id` | `UUID` | PK, `gen_random_uuid()` — the stable account id returned as `user_id`. |
+| `user` | `email` | `TEXT` | `NOT NULL`, `UNIQUE` (`user_email_unique`), `CHECK (email = lower(email))`, `CHECK (position('@' IN email) > 1)`. The API normalises before insert, so the uniqueness check is case-insensitive in practice. |
+| `user` | `email_verified_at` | `TIMESTAMPTZ` | `NULL` until `POST /auth/verify-email` succeeds; then set to the verification instant. This is the persisted verification status. |
+| `user` | `deactivated_at` / `suspended_at` | `TIMESTAMPTZ` | `NULL` = active. A non-null value blocks verification (`403`). |
+| `user_credential` | `user_id` | `UUID` | PK **and** FK → `user(id)` `ON DELETE CASCADE` — one credential per account. |
+| `user_credential` | `password_hash` | `TEXT` | `NOT NULL`. Argon2id PHC string; the plaintext password is never stored. |
+| `user_credential` | `password_changed_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()`. |
+| `email_verification_token` | `id` | `UUID` | PK. |
+| `email_verification_token` | `user_id` | `UUID` | FK → `user(id)` `ON DELETE CASCADE`. |
+| `email_verification_token` | `token_hash` | `TEXT` | `NOT NULL`, `UNIQUE` (`email_verification_token_hash_unique`). SHA-256 of the plaintext token; the plaintext is only ever in the email. |
+| `email_verification_token` | `expires_at` | `TIMESTAMPTZ` | `NOT NULL`. 24 h after issue; a token past this instant is rejected. |
+| `email_verification_token` | `consumed_at` | `TIMESTAMPTZ` | `NULL` until redeemed. Non-null = single-use token already spent (also set when a resend invalidates outstanding tokens). |
+| `audit_log` | `event_type` | `TEXT` | `user.signup`, `user.email_verified`, `user.email_verification_sent` for this flow. Append-only (trigger-guarded). |
+
+> The full table catalogue (every table in the unified schema) is the
+> [table reference](#table-reference) below; this table only expands the columns
+> the registration/verification flow depends on.
+
+**Invariants enforced by the schema (not just the API):**
+
+- **One account per email.** `user_email_unique` plus the lower-case `CHECK`
+  means a duplicate registration cannot be persisted even under a race; the API
+  maps the violation to `409 email_already_registered`.
+- **One credential per account.** `user_credential.user_id` is both PK and FK, so
+  a second credential row is impossible.
+- **Tokens are single-use and expiring.** `consumed_at` records redemption and
+  `expires_at` bounds validity; `token_hash` is unique so two tokens can never
+  collide. Only the hash is stored, so a database leak does not expose usable
+  tokens.
+- **Verification is a timestamp, not a boolean.** `user.email_verified_at` is the
+  single source of truth for `email_verified` in every API response.
+- **Every security event is audited.** `audit_log` is append-only (migration
+  `0002` installs `audit_log_no_update`), so signup/verification history cannot
+  be rewritten.
+
 ## pgvector search layer (feature 19)
 
 The `embedding` table (migration `0017`) stores one vector per
@@ -156,6 +200,18 @@ erDiagram
         timestamptz deactivated_at
         timestamptz suspended_at
         boolean is_platform_admin
+    }
+    USER_CREDENTIAL {
+        uuid user_id PK
+        text password_hash
+        timestamptz password_changed_at
+    }
+    EMAIL_VERIFICATION_TOKEN {
+        uuid id PK
+        uuid user_id FK
+        text token_hash UK
+        timestamptz expires_at
+        timestamptz consumed_at
     }
     USER_PROFILE {
         uuid user_id PK
