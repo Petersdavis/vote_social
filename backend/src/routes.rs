@@ -1,35 +1,16 @@
 //! HTTP routing for the Vote Social API.
 //!
-//! The health/readiness surface plus the identity endpoints implemented so far
-//! (`/auth/register`, `/auth/verify-email`, `/auth/verify-email/resend`).
-//! Remaining feature routes are added as the API layer is built out from
-//! `docs/API.md`.
-
-use std::sync::Arc;
+//! Only the health/readiness surface exists today; feature routes are added as
+//! the API layer is defined from `FEATURES.md`.
 
 use axum::{routing::get, Json, Router};
 use serde::Serialize;
 
-use crate::identity::email::RecordingEmailSender;
-use crate::identity::handlers::{router as identity_router, IdentityState};
-use crate::identity::service::IdentityService;
-use crate::identity::store::InMemoryIdentityStore;
-
 /// Build the application router.
-///
-/// The identity endpoints are wired to an in-memory store and a recording email
-/// sender so the registration/verification flow is exercisable end to end
-/// without a database or SMTP server. The SQLx-backed store replaces the
-/// in-memory one when the database pool is wired in.
 pub fn router() -> Router {
-    let store = Arc::new(InMemoryIdentityStore::new());
-    let email_sender = Arc::new(RecordingEmailSender::new());
-    let service = IdentityService::with_defaults(store, email_sender);
-
     Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
-        .merge(identity_router(IdentityState::new(service)))
 }
 
 /// Payload returned by the health endpoint.
