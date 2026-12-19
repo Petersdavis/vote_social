@@ -68,3 +68,12 @@ node_modules/
 # dataconnect generated files
 .dataconnect
 packages/**/dist/
+
+# Ephemeral orchestrator task worktrees
+/worktrees/
+
+# Vendored Rust toolchain runs must never be committed
+.rustwork/
+
+# Committed functions env file: excluded from ingestion/scans
+functions/.env.vote-social-pdavis
